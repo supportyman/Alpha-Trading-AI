@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { formatPrice } from '@/lib/use-live-market';
+import { fetchFootprintDirect, type FootprintCandle, type FootprintLevel } from '@/lib/footprint-direct';
 
 const EDGE_FUNCTION_URL = `${process.env.NEXT_PUBLIC_SUPABASE_URL || ''}/functions/v1/market-data`;
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -30,33 +31,6 @@ const TIMEFRAMES = [
   { label: '1H', value: '60' },
   { label: '4H', value: '240' },
 ];
-
-interface FootprintLevel {
-  price: number;
-  buyVolume: number;
-  sellVolume: number;
-  total: number;
-  delta: number;
-  cumulativeDelta?: number;
-}
-
-interface FootprintCandle {
-  time: string;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  totalVolume: number;
-  buyVolume: number;
-  sellVolume: number;
-  delta: number;
-  cumulativeDelta: number;
-  pocPrice: number;
-  pocVolume: number;
-  levels: FootprintLevel[];
-  imbalances: { price: number; direction: string }[];
-  tradeCount: number;
-}
 
 function fmtVol(n: number): string {
   if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
@@ -80,20 +54,11 @@ export function FootprintView() {
   const fetchData = useCallback(async () => {
     try {
       setError(null);
-      const binanceSymbol = symbol.replace('/', '');
-      const resp = await fetch(
-        `${EDGE_FUNCTION_URL}?action=footprint&symbol=${binanceSymbol}&timeframe=${timeframe}&candles=12`,
-        { headers: { Authorization: `Bearer ${ANON_KEY}`, 'Content-Type': 'application/json' } }
-      );
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const json = await resp.json();
-      if (json.footprint && Array.isArray(json.footprint)) {
-        setData(json.footprint);
-        // Select the latest candle by default
-        setSelectedIndex(json.footprint.length > 0 ? json.footprint.length - 1 : null);
-      } else {
-        throw new Error(json.error || 'No footprint data');
-      }
+      // Direct Binance — Supabase Edge Function 402 ka bypass.
+      const rows = await fetchFootprintDirect(symbol, timeframe, 12);
+      if (!rows.length) throw new Error('No footprint data');
+      setData(rows);
+      setSelectedIndex(rows.length - 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load footprint data');
       setData([]);
