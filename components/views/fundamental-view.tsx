@@ -14,6 +14,20 @@ import { cn } from '@/lib/utils';
 
 const CATEGORIES = ['All', 'Macro', 'ETF', 'On-Chain', 'Regulation', 'Market'];
 
+// UTC (standard) + Pakistan Standard Time (UTC+5) from the event's real timestamp.
+// Intl handles DST/offset correctly; Pakistan currently stays at UTC+5 year-round.
+function eventTimeLine(e: { date: string; time: string; timestamp?: number | null }): string {
+  const base = `${e.date} · ${e.time}`;
+  if (!e.timestamp) return base;
+  const pkt = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Karachi',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(e.timestamp));
+  return `${base} / ${pkt} PKT`;
+}
+
 export function FundamentalView() {
   const [filter, setFilter] = useState('All');
   const { news, events, loading, refreshing, usingLive, error, lastUpdated, refresh } = useLiveNews(120000);
@@ -133,6 +147,7 @@ export function FundamentalView() {
           <CardTitle className="flex items-center gap-2 text-base">
             <CalendarClock className="h-4 w-4 text-warning" />
             Economic Calendar — Upcoming High-Impact Events
+            <span className="text-[10px] font-normal text-muted-foreground">(UTC / PKT)</span>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
@@ -177,7 +192,7 @@ export function FundamentalView() {
                     </div>
                     <div className="mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
                       <Clock className="h-3 w-3" />
-                      {e.date} · {e.time}
+                      {eventTimeLine(e)}
                     </div>
                   </div>
                   <div className="hidden text-right sm:block">
@@ -235,7 +250,7 @@ export function FundamentalView() {
                               {e.impact}
                             </Badge>
                           </div>
-                          <p className="mt-0.5 text-[11px] text-muted-foreground">{e.date} · {e.time}</p>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">{eventTimeLine(e)}</p>
                         </div>
                         <div className="hidden text-right sm:block">
                           <p className="text-[10px] text-muted-foreground">
