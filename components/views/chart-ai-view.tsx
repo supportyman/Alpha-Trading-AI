@@ -463,7 +463,7 @@ export function ChartAiView() {
                         vision.bias === 'bearish' ? 'border-destructive/40 text-destructive' :
                         'border-border text-muted-foreground'
                       )}>
-                        {vision.confidence ?? 50}% confidence
+                        Confluence {vision.confidence ?? 50}/100
                       </Badge>
                     </div>
                     {vision.summary && (
@@ -570,7 +570,7 @@ export function ChartAiView() {
                       result.direction === 'bearish' ? 'border-destructive/40 text-destructive' :
                       'border-border text-muted-foreground'
                     )}>
-                      {result.confidence}% confidence
+                      Confluence {result.confidence}/100
                     </Badge>
                   </div>
                 </div>

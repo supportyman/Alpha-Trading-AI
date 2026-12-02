@@ -168,8 +168,8 @@ export function ScannerView() {
           sub="Max 10 per scan"
         />
         <TrendCard
-          label="Avg Confidence"
-          value={`${avgConfidence.toFixed(0)}%`}
+          label="Avg Confluence"
+          value={`${avgConfidence.toFixed(0)}/100`}
           icon={Gauge}
           tone="accent"
           sub="Min 65% threshold"
@@ -206,7 +206,7 @@ export function ScannerView() {
             <AlertTriangle className="mb-3 h-10 w-10 text-warning opacity-50" />
             <p className="text-base font-semibold">No High Probability Trade Available</p>
             <p className="mt-1 max-w-md text-sm text-muted-foreground">
-              The scanner found no setups meeting the minimum 80% confidence and 1:2 risk/reward
+              The scanner found no setups meeting the minimum confluence 80/100 and 1:2 risk/reward
               criteria. The module will automatically re-scan every hour.
             </p>
             <Button variant="outline" size="sm" className="mt-4" onClick={scan}>
@@ -264,7 +264,7 @@ export function ScannerView() {
                     </div>
                     <div className="text-right">
                       <p className="font-mono text-xs font-semibold">${formatPrice(r.price)}</p>
-                      <p className="text-[10px] text-primary">{r.confidence}%</p>
+                      <p className="text-[10px] text-primary">{r.confidence}/100</p>
                     </div>
                   </button>
                 ))}
@@ -296,13 +296,13 @@ export function ScannerView() {
             />
           </div>
 
-          {/* Highest Confidence + Highest RR */}
+          {/* Highest Confluence + Highest RR */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Award className="h-4 w-4 text-primary" />
-                  Highest Confidence Trades
+                  Highest Confluence Trades
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
@@ -409,7 +409,7 @@ function CoinDetail({ result }: { result: ScannerResult }) {
               </p>
             </div>
           </div>
-          <ConfidenceRing value={result.confidence} size={64} stroke={5} label="conf" />
+          <ConfidenceRing value={result.confidence} size={64} stroke={5} label="confluence" />
         </div>
       </CardHeader>
 
@@ -549,7 +549,7 @@ function StrategySection({
               </div>
               <div className="text-right">
                 <p className="font-mono text-xs font-semibold">${formatPrice(r.price)}</p>
-                <p className="text-[10px] text-primary">{r.confidence}%</p>
+                <p className="text-[10px] text-primary">{r.confidence}/100</p>
               </div>
             </div>
           ))
@@ -590,7 +590,7 @@ function MiniResultRow({
         {highlightRR ? (
           <span className="font-mono text-xs font-bold text-accent">{result.riskReward}</span>
         ) : (
-          <span className="font-mono text-xs font-bold text-primary">{result.confidence}%</span>
+          <span className="font-mono text-xs font-bold text-primary">{result.confidence}/100</span>
         )}
         <span className="font-mono text-[10px] text-muted-foreground">${formatPrice(result.price)}</span>
       </div>

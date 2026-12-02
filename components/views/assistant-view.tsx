@@ -186,7 +186,7 @@ async function getResponse(
         return `**Highest-probability setup right now: ${s.symbol} ${s.direction}**
 
 • Timeframe: ${s.timeframe}
-• Confidence: ${s.confidence}%
+• Confluence: ${s.confidence}/100
 • Entry: ${formatPrice(s.entry)}
 • TP1: ${formatPrice(s.tp1)} · TP2: ${formatPrice(s.tp2)} · TP3: ${formatPrice(s.tp3)}
 • Stop Loss: ${formatPrice(s.stopLoss)}
@@ -196,7 +196,7 @@ async function getResponse(
 ${s.reasons.map((r) => `• ${r}`).join('\n')}`;
       }
     } catch { /* fall through */ }
-    return 'No signals above 70% confidence at the moment. Markets may be ranging — try again shortly or broaden the scan.';
+    return 'No signals above confluence 70/100 at the moment. Markets may be ranging — try again shortly or broaden the scan.';
   }
 
   // RSI scan across all pairs

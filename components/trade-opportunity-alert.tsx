@@ -150,7 +150,7 @@ export function TradeOpportunityAlert({ onNavigate, onSelectSignal }: Props) {
                   SL <span className="font-mono font-semibold text-destructive">${formatPrice(topSignal.stopLoss)}</span>
                 </span>
                 <span>RR {topSignal.riskReward}</span>
-                <span className="font-semibold text-primary">{topSignal.confidence}% confidence</span>
+                <span className="font-semibold text-primary">Confluence {topSignal.confidence}/100</span>
               </div>
             </div>
           </div>

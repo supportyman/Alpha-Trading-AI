@@ -68,7 +68,7 @@ export function SignalsView({ selectedSignal }: { selectedSignal?: TradeSignal |
       for (const sig of newOpportunities) {
         notifiedRef.current.add(sig.id);
         toast({
-          title: `${sig.symbol} ${sig.direction} signal — ${sig.confidence}% confidence`,
+          title: `${sig.symbol} ${sig.direction} signal - Confluence ${sig.confidence}/100`,
           description: `Entry ${formatPrice(sig.entry)} · TP1 ${formatPrice(sig.tp1)} · SL ${formatPrice(sig.stopLoss)} · RR ${sig.riskReward}`,
           action: (
             <button
@@ -108,9 +108,12 @@ export function SignalsView({ selectedSignal }: { selectedSignal?: TradeSignal |
               <Sliders className="h-5 w-5 text-primary" />
             </div>
             <div>
-              <p className="text-sm font-semibold">Confidence Threshold</p>
+              <p className="text-sm font-semibold">Confluence Threshold</p>
               <p className="text-xs text-muted-foreground">
-                Show signals ≥ {threshold}% confidence
+                Show signals ≥ {threshold}/100 confluence
+              </p>
+              <p className="text-[10px] text-muted-foreground/70">
+                Confluence is a heuristic score, not win probability.
               </p>
             </div>
           </div>
@@ -314,7 +317,7 @@ function SignalDetail({ signal }: { signal: TradeSignal }) {
               </p>
             </div>
           </div>
-          <ConfidenceRing value={signal.confidence} size={64} stroke={5} label="conf" />
+          <ConfidenceRing value={signal.confidence} size={64} stroke={5} label="confluence" />
         </div>
       </CardHeader>
 
@@ -442,7 +445,7 @@ function CategoryBadge({ label, value }: { label: string; value: number }) {
     'border-muted-foreground/30 text-muted-foreground';
   return (
     <span className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium', tone)}>
-      {label} <span className="font-mono font-bold">{value}%</span>
+      {label} <span className="font-mono font-bold">{value}/100</span>
     </span>
   );
 }
@@ -456,7 +459,7 @@ function CategoryCard({ label, timeframe, confidence }: { label: string; timefra
     <div className={cn('rounded-lg border p-3', tone)}>
       <p className="text-[10px] font-semibold uppercase tracking-wider opacity-80">{label}</p>
       <p className="mt-0.5 text-[10px] text-muted-foreground">{timeframe} timeframe</p>
-      <p className="mt-1.5 font-mono text-xl font-bold">{confidence}%</p>
+      <p className="mt-1.5 font-mono text-xl font-bold">{confidence}/100</p>
     </div>
   );
 }

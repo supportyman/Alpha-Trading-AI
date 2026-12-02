@@ -242,7 +242,7 @@ export function DashboardView({ onNavigate }: DashboardViewProps) {
             )}
             {!signalsLoading && signals.length === 0 && (
               <div className="py-6 text-center text-xs text-muted-foreground">
-                No signals above 65% confidence right now.
+                No signals above confluence 65/100 right now.
                 <br />Scanning live markets every 60s.
               </div>
             )}

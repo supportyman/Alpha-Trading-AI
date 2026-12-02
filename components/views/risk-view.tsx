@@ -254,7 +254,7 @@ export function RiskView() {
             <RiskSetting label="Max Risk per Trade (%)" value={settings.maxRiskPerTrade} onChange={(v) => updateSetting('maxRiskPerTrade', v)} suffix="% of account" />
             <RiskSetting label="Max Portfolio Risk (%)" value={settings.maxPortfolioRisk} onChange={(v) => updateSetting('maxPortfolioRisk', v)} suffix="% total" />
             <RiskSetting label="Min Risk/Reward" value={settings.minRiskReward} onChange={(v) => updateSetting('minRiskReward', v)} prefix="1:" />
-            <RiskSetting label="Min Signal Confidence" value={settings.minSignalConfidence} onChange={(v) => updateSetting('minSignalConfidence', v)} suffix="%" />
+            <RiskSetting label="Min Confluence Score" value={settings.minSignalConfidence} onChange={(v) => updateSetting('minSignalConfidence', v)} suffix="/100" />
             <RiskSetting label="Trailing Stop Default" value={settings.trailingStopDefault} onChange={(v) => updateSetting('trailingStopDefault', v)} />
             <RiskSetting label="Max Weekly Drawdown (%)" value={settings.maxWeeklyDrawdown} onChange={(v) => updateSetting('maxWeeklyDrawdown', v)} suffix="%" />
             <p className="pt-1 text-[10px] text-muted-foreground">Settings saved locally in this browser.</p>
@@ -485,7 +485,7 @@ export function RiskView() {
               <FormField name="stop_loss" label="Stop Loss" type="number" placeholder="117600" />
               <FormField name="take_profit" label="Take Profit" type="number" placeholder="121500" />
               <FormField name="position_size" label="Position Size ($)" type="number" placeholder="5000" />
-              <FormField name="confidence" label="Confidence (%)" type="number" placeholder="87" />
+              <FormField name="confidence" label="Confluence (/100)" type="number" placeholder="87" />
               <FormField name="outcome" label="Outcome" placeholder="win" />
               <FormField name="pnl" label="P&L ($)" type="number" placeholder="1500" />
               <div className="col-span-2 md:col-span-2">

@@ -13,7 +13,8 @@ export function ConfidenceRing({
   value,
   size = 72,
   stroke = 6,
-  label,
+  // Confluence score (0-100), not a win probability.
+  label = size >= 56 ? 'confluence' : undefined,
 }: ConfidenceRingProps) {
   const radius = (size - stroke) / 2;
   const circ = 2 * Math.PI * radius;
@@ -47,7 +48,7 @@ export function ConfidenceRing({
       </svg>
       <div className="absolute flex flex-col items-center">
         <span className={cn('text-sm font-bold')} style={{ color }}>
-          {value}%
+          {value}{size >= 56 ? <span className="text-[9px]">/100</span> : null}
         </span>
         {label && <span className="text-[9px] uppercase text-muted-foreground">{label}</span>}
       </div>
