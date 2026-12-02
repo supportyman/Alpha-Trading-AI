@@ -2,8 +2,9 @@
 
 import { useEffect, useState, useCallback } from 'react';
 
-const EDGE_FUNCTION_URL = `${process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || ''}/functions/v1/market-data`;
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
+// Direct CoinGecko /global — Supabase edge function (402) ka bypass.
+const GLOBAL_URL = 'https://api.coingecko.com/api/v3/global';
+let cache: { t: number; v: GlobalMarketData } | null = null;
 
 export interface GlobalMarketData {
   marketCap: number | null;
@@ -24,16 +25,27 @@ export function useLiveGlobal(intervalMs = 60000) {
 
   const fetchGlobal = useCallback(async () => {
     try {
-      const resp = await fetch(`${EDGE_FUNCTION_URL}?action=global`, {
-        headers: { Authorization: `Bearer ${ANON_KEY}`, 'Content-Type': 'application/json' },
-      });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const json = await resp.json();
-      if (json?.error) throw new Error(String(json.error));
-      if (typeof json?.marketCap !== 'number' && typeof json?.btcDominance !== 'number') {
-        throw new Error('Invalid global data');
+      if (cache && Date.now() - cache.t < 60_000) {
+        setData(cache.v);
+      } else {
+        const resp = await fetch(GLOBAL_URL, { headers: { Accept: 'application/json' } });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const json = (await resp.json()) as { data?: any };
+        const d = json?.data;
+        if (!d) throw new Error('Invalid global data');
+        const value: GlobalMarketData = {
+          marketCap: Number(d.total_market_cap?.usd) || null,
+          volume24h: Number(d.total_volume?.usd) || null,
+          btcDominance: Number(d.market_cap_percentage?.btc) || null,
+          ethDominance: Number(d.market_cap_percentage?.eth) || null,
+          marketCapChange24h: Number(d.market_cap_change_percentage_24h_usd) || null,
+          activeCoins: Number(d.active_cryptocurrencies) || null,
+          updatedAt: Number(d.updated_at) ? Number(d.updated_at) * 1000 : Date.now(),
+          source: 'CoinGecko',
+        };
+        cache = { t: Date.now(), v: value };
+        setData(value);
       }
-      setData(json as GlobalMarketData);
       setUsingLive(true);
       setError(null);
     } catch (err) {
