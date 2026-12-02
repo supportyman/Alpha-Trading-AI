@@ -14,17 +14,14 @@ import { cn } from '@/lib/utils';
 
 const CATEGORIES = ['All', 'Macro', 'ETF', 'On-Chain', 'Regulation', 'Market'];
 
-// UTC (standard) + Pakistan Standard Time (UTC+5) from the event's real timestamp.
-// Intl handles DST/offset correctly; Pakistan currently stays at UTC+5 year-round.
+// UTC (standard) + Pakistan Standard Time (UTC+5), both in 24-hour format.
+// PKT = UTC+5 year-round (no DST in Pakistan). Direct arithmetic means
+// 1 PM always renders as 13:00, 2 PM as 14:00, 3 PM as 15:00 — never 01/02/03.
 function eventTimeLine(e: { date: string; time: string; timestamp?: number | null }): string {
   const base = `${e.date} · ${e.time}`;
   if (!e.timestamp) return base;
-  const pkt = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Karachi',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(e.timestamp));
+  const pk = new Date(e.timestamp + 5 * 60 * 60 * 1000);
+  const pkt = `${String(pk.getUTCHours()).padStart(2, '0')}:${String(pk.getUTCMinutes()).padStart(2, '0')}`;
   return `${base} / ${pkt} PKT`;
 }
 
