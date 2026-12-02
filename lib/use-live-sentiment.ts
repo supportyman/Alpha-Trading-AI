@@ -3,9 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import type { SentimentData } from './types';
 import { SENTIMENT } from './market-data';
-
-const EDGE_FUNCTION_URL = `${process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || ''}/functions/v1/market-data`;
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
+import { fetchSentimentDirect } from './sentiment-direct';
 
 export function useLiveSentiment(intervalMs = 60000) {
   const [sentiment, setSentiment] = useState<SentimentData>(SENTIMENT);
@@ -15,23 +13,15 @@ export function useLiveSentiment(intervalMs = 60000) {
 
   const fetchSentiment = useCallback(async () => {
     try {
-      const resp = await fetch(`${EDGE_FUNCTION_URL}?action=sentiment`, {
-        headers: {
-          Authorization: `Bearer ${ANON_KEY}`,
-          'Content-Type': 'application/json',
-        },
-      });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
-      if (typeof data.score !== 'number' || typeof data.mood !== 'string') {
-        throw new Error('Invalid sentiment data');
-      }
-      setSentiment(data as SentimentData);
+      // Live Fear & Greed (alternative.me) + mood factors derived from
+      // real Binance tickers. Supabase edge function 402 tha — bypass.
+      const data = await fetchSentimentDirect();
+      setSentiment(data);
       setUsingLive(true);
       setError(null);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Fetch failed';
-      console.error('[useLiveSentiment] fetch failed:', msg, 'URL:', EDGE_FUNCTION_URL);
+      console.error('[useLiveSentiment] direct fetch failed:', msg);
       setError(msg);
       setUsingLive(false);
     } finally {
