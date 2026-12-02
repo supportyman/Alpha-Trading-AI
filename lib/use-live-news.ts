@@ -6,8 +6,8 @@ import { INITIAL_NEWS } from './market-data';
 import { fetchNewsDirect } from './news-direct';
 
 // Live news: RSS2JSON (Cointelegraph + CoinDesk).
-// Live calendar: same-origin API route server-side proxy for ForexFactory
-// (upstream feed blocks browser CORS). Supabase edge function (402) bypass.
+// Live calendar: same-origin API route — biquote primary, ForexFactory fallback.
+// Both are server-side (upstream feeds block browser CORS). Supabase 402 bypass.
 const CALENDAR_URL = '/api/economic-calendar';
 
 export function useLiveNews(intervalMs = 120000) {

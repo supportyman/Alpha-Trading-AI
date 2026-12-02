@@ -19,7 +19,8 @@ const CATEGORIES = ['All', 'Macro', 'ETF', 'On-Chain', 'Regulation', 'Market'];
 // 1 PM always renders as 13:00, 2 PM as 14:00, 3 PM as 15:00 — never 01/02/03.
 function eventTimeLine(e: { date: string; time: string; timestamp?: number | null }): string {
   const base = `${e.date} · ${e.time}`;
-  if (!e.timestamp) return base;
+  // TBC = provider ne exact clock publish nahi kiya — sirf date dikhayein.
+  if (!e.timestamp || e.time === 'TBC') return base;
   const pk = new Date(e.timestamp + 5 * 60 * 60 * 1000);
   const pkt = `${String(pk.getUTCHours()).padStart(2, '0')}:${String(pk.getUTCMinutes()).padStart(2, '0')}`;
   return `${base} / ${pkt} PKT`;
