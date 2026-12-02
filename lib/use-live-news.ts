@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { NewsItem, EconomicEvent } from './types';
 import { INITIAL_NEWS } from './market-data';
+import { fetchNewsDirect } from './news-direct';
 
-const EDGE_FUNCTION_URL = `${process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || ''}/functions/v1/market-data`;
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
+// Live news: RSS2JSON (Cointelegraph + CoinDesk).
+// Live calendar: same-origin API route server-side proxy for ForexFactory
+// (upstream feed blocks browser CORS). Supabase edge function (402) bypass.
+const CALENDAR_URL = '/api/economic-calendar';
 
 export function useLiveNews(intervalMs = 120000) {
   const [news, setNews] = useState<NewsItem[]>(INITIAL_NEWS);
@@ -18,64 +21,44 @@ export function useLiveNews(intervalMs = 120000) {
 
   const fetchNews = useCallback(async () => {
     setRefreshing(true);
-    let newsOk = false;
-    let eventsOk = false;
 
-    try {
-      const [newsResp, eventsResp] = await Promise.all([
-        fetch(`${EDGE_FUNCTION_URL}?action=news`, {
-          headers: { Authorization: `Bearer ${ANON_KEY}`, 'Content-Type': 'application/json' },
-        }),
-        fetch(`${EDGE_FUNCTION_URL}?action=economic-calendar`, {
-          headers: { Authorization: `Bearer ${ANON_KEY}`, 'Content-Type': 'application/json' },
-        }),
-      ]);
-
-      // Process news independently
-      if (newsResp.ok) {
-        try {
-          const newsData = await newsResp.json();
-          if (newsData.news && Array.isArray(newsData.news) && newsData.news.length > 0) {
-            setNews(newsData.news as NewsItem[]);
-            setUsingLive(true);
-            setError(null);
-            setLastUpdated(new Date());
-            newsOk = true;
-          }
-        } catch {
-          // JSON parse error
+    const [newsResult, calResult] = await Promise.allSettled([
+      fetchNewsDirect(),
+      fetch(CALENDAR_URL, { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(
+        async (resp) => {
+          if (!resp.ok) throw new Error(`Calendar HTTP ${resp.status}`);
+          const json = (await resp.json()) as { events?: EconomicEvent[] };
+          if (!Array.isArray(json.events)) throw new Error('Invalid calendar data');
+          return json.events as EconomicEvent[];
         }
-      }
+      ),
+    ]);
 
-      // Process events independently — don't let news failure block events
-      if (eventsResp.ok) {
-        try {
-          const eventsData = await eventsResp.json();
-          if (eventsData.events && Array.isArray(eventsData.events)) {
-            setEvents(eventsData.events as EconomicEvent[]);
-            eventsOk = true;
-          }
-        } catch {
-          // JSON parse error
-        }
-      }
-
-      if (!newsOk && !eventsOk) {
-        throw new Error('Both news and calendar fetch failed');
-      }
-      if (!newsOk) {
-        setError('News feed unavailable — showing cached data');
-        setUsingLive(false);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Fetch failed';
-      console.error('[useLiveNews] fetch failed:', msg);
+    // News
+    if (newsResult.status === 'fulfilled' && newsResult.value.length > 0) {
+      setNews(newsResult.value);
+      setUsingLive(true);
+      setError(null);
+      setLastUpdated(new Date());
+    } else {
+      const msg = newsResult.status === 'rejected'
+        ? (newsResult.reason instanceof Error ? newsResult.reason.message : 'Fetch failed')
+        : 'Empty news feed';
+      console.error('[useLiveNews] news fetch failed:', msg);
       setError(msg);
       setUsingLive(false);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
     }
+
+    // Calendar — independent of news
+    if (calResult.status === 'fulfilled') {
+      setEvents(calResult.value);
+    } else {
+      const msg = calResult.reason instanceof Error ? calResult.reason.message : 'Fetch failed';
+      console.error('[useLiveNews] calendar fetch failed:', msg);
+    }
+
+    setLoading(false);
+    setRefreshing(false);
   }, []);
 
   useEffect(() => {
