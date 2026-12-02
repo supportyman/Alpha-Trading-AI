@@ -17,23 +17,21 @@ const FEEDS = [
   },
 ];
 
-const BULL = [
-  'surge', 'soar', 'rally', 'jump', 'gain', 'rise', 'record high', 'bullish', 'inflow',
-  'approve', 'approval', 'adoption', 'breakout', 'positive', 'boost', 'rebound',
-  'recover', 'institutional', 'accumulate', 'green', 'upside', 'higher', 'spike',
-];
-const BEAR = [
-  'crash', 'plunge', 'drop', 'fall', 'slump', 'sell-off', 'selloff', 'hack', 'exploit',
-  'fraud', 'lawsuit', 'crackdown', 'bearish', 'outflow', 'liquidation', 'collapse',
-  'warning', 'risk', 'decline', 'red', 'dump', 'ban', 'downside', 'lower', 'fear',
-];
-const has = (text: string, words: string[]) => words.some((w) => new RegExp(`\\b${w}\\b`, 'i').test(text));
+// Stem-based keyword classifier on real headlines. Each side is counted,
+// so "rises after tumble" resolves by majority instead of being forced neutral.
+const BULL_SRC = '\\b(surg\\w*|soar\\w*|rall\\w*|jump\\w*|gain\\w*|ris(?:e|es|ing)|record high|bullish|inflow\\w*|approv\\w*|adopt\\w*|breakout\\w*|positiv\\w*|boost\\w*|rebound\\w*|recover\\w*|institutional|accumulat\\w*|upside|higher|spik\\w*|overtak\\w*|expand\\w*|deal|growth|profit)\\b';
+const BEAR_SRC = '\\b(crash\\w*|plung\\w*|drop\\w*|fall\\w*|slump\\w*|sell[-\\s]?off|hack\\w*|exploit\\w*|fraud\\w*|lawsuit\\w*|crackdown\\w*|bearish|outflow\\w*|liquidat\\w*|collaps\\w*|warn\\w*|risk\\w*|declin\\w*|dump\\w*|ban\\w*|downside|lower|fear\\w*|tumble\\w*|stall\\w*|delay\\w*|suspicious|prison|settlement|hurdle\\w*|miss(?:es|ed)?)\\b';
+
+function countHits(text: string, src: string): number {
+  const found = text.match(new RegExp(src, 'gi'));
+  return found ? found.length : 0;
+}
 
 function classify(title: string): NewsItem['sentiment'] {
-  const bull = has(title, BULL);
-  const bear = has(title, BEAR);
-  if (bull && !bear) return 'bullish';
-  if (bear && !bull) return 'bearish';
+  const bull = countHits(title, BULL_SRC);
+  const bear = countHits(title, BEAR_SRC);
+  if (bull > bear) return 'bullish';
+  if (bear > bull) return 'bearish';
   return 'neutral';
 }
 

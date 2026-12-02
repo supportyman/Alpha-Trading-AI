@@ -27,16 +27,25 @@ export function FundamentalView() {
   const bullScore = news.length > 0 ? Math.round((bullCount / news.length) * 100) : 0;
   const bearScore = news.length > 0 ? Math.round((bearCount / news.length) * 100) : 0;
 
-  const upcomingEvents = events.filter((e) => e.actual === null).slice(0, 8);
-  const pastEvents = events.filter((e) => e.actual !== null).slice(0, 4);
+  // Real countdown to the next high-impact event
+  const [now, setNow] = useState(() => Date.now());
+
+  // Time-based split: feed events without "actual" still need correct
+  // upcoming/past classification, else old events fill the first 8 slots.
+  const upcomingEvents = events
+    .filter((e) => !e.timestamp || e.timestamp > now)
+    .sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0))
+    .slice(0, 8);
+  const pastEvents = events
+    .filter((e) => e.actual !== null || !!e.timestamp)
+    .filter((e) => !!e.timestamp && e.timestamp <= now)
+    .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))
+    .slice(0, 4);
   const highImpactUpcoming = upcomingEvents.filter((e) => e.impact === 'high');
 
   // Real expected volatility from the live economic calendar
   const expectedVol = highImpactUpcoming.length >= 3 ? 'High' : highImpactUpcoming.length >= 1 ? 'Moderate' : 'Low';
   const volBarLevel = expectedVol === 'High' ? 5 : expectedVol === 'Moderate' ? 3 : 1;
-
-  // Real countdown to the next high-impact event
-  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(t);
