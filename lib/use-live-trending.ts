@@ -2,8 +2,8 @@
 
 import { useEffect, useState, useCallback } from 'react';
 
-const EDGE_FUNCTION_URL = `${process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || ''}/functions/v1/market-data`;
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
+// Same-origin proxy — Supabase edge function (402) bypass, mobile safe.
+const TRENDING_URL = '/api/market?action=trending';
 
 export interface TrendingCoin {
   id: string | null;
@@ -23,9 +23,7 @@ export function useLiveTrending(intervalMs = 300000) {
 
   const fetchTrending = useCallback(async () => {
     try {
-      const resp = await fetch(`${EDGE_FUNCTION_URL}?action=trending`, {
-        headers: { Authorization: `Bearer ${ANON_KEY}`, 'Content-Type': 'application/json' },
-      });
+      const resp = await fetch(TRENDING_URL, { headers: { Accept: 'application/json' } });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const json = await resp.json();
       if (json?.error) throw new Error(String(json.error));

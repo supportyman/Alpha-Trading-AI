@@ -17,6 +17,27 @@ export interface Candle {
 
 const CACHE = new Map<string, { t: number; v: unknown }>();
 
+// Same-origin server proxy pehle — mobile carrier/CORS issues ka bypass.
+// Direct public API sirf fallback ke liye.
+const PROXY = '/api/market';
+
+async function proxyGet<T>(params: Record<string, string | number>): Promise<T> {
+  const qs = new URLSearchParams(
+    Object.entries(params).map(([k, v]) => [k, String(v)])
+  ).toString();
+  const resp = await fetch(`${PROXY}?${qs}`, { headers: { Accept: 'application/json' } });
+  if (!resp.ok) throw new Error(`Market proxy HTTP ${resp.status}`);
+  return (await resp.json()) as T;
+}
+
+async function withProxy<T>(params: Record<string, string | number>, direct: () => Promise<T>): Promise<T> {
+  try {
+    return await proxyGet<T>(params);
+  } catch {
+    return direct();
+  }
+}
+
 async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
   const hit = CACHE.get(key);
   if (hit && Date.now() - hit.t < ttlMs) return hit.v as T;
@@ -47,10 +68,15 @@ export async function fetchKlinesDirect(
   const key = `klines:${binanceSymbol}:${interval}:${limit}`;
 
   return cached(key, 60_000, async () => {
-    const url = `https://api.binance.com/api/v3/klines?symbol=${binanceSymbol}&interval=${interval}&limit=${limit}`;
-    const resp = await fetch(url, { headers: { Accept: 'application/json' } });
-    if (!resp.ok) throw new Error(`Binance klines failed: ${resp.status}`);
-    const raw = (await resp.json()) as unknown[][];
+    const raw = await withProxy<unknown[][]>(
+      { action: 'klines', symbol: binanceSymbol, interval, limit },
+      async () => {
+        const url = `https://api.binance.com/api/v3/klines?symbol=${binanceSymbol}&interval=${interval}&limit=${limit}`;
+        const resp = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (!resp.ok) throw new Error(`Binance klines failed: ${resp.status}`);
+        return (await resp.json()) as unknown[][];
+      }
+    );
     return raw.map((r) => ({
       time: String(r[0]),
       open: parseFloat(r[1] as string),
@@ -108,31 +134,36 @@ export async function fetchCoinsDirect(): Promise<Coin[]> {
   });
 }
 
-/** Binance 24hr ticker fallback (agar CoinGecko block ho). */
+function mapBinanceTickers(rows: any[]): Coin[] {
+  return rows.map((r) => {
+    const base = String(r.symbol).replace(/USDT$/, '');
+    return {
+      symbol: `${base}/USDT`,
+      name: COIN_NAMES[base] || base,
+      price: Number(r.lastPrice),
+      change24h: Number(r.priceChangePercent),
+      volume24h: Number(r.quoteVolume),
+      marketCap: 0,
+      high24h: Number(r.highPrice),
+      low24h: Number(r.lowPrice),
+      sparkline: [],
+    };
+  });
+}
+
+/** Binance 24hr ticker — proxy first (mobile safe), direct fallback. */
 export async function fetchCoinsFallback(): Promise<Coin[]> {
-  return cached('coins-binance-fallback', 30_000, async () => {
+  return cached('coins-binance-fallback', 20_000, async () => {
     const bases = Object.keys(COIN_IDS);
-    const symbolsParam = encodeURIComponent(JSON.stringify(bases.map((b) => `${b}USDT`)));
-    const resp = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${symbolsParam}`, {
-      headers: { Accept: 'application/json' },
+    const rows = await withProxy<any[]>({ action: 'ticker' }, async () => {
+      const symbolsParam = encodeURIComponent(JSON.stringify(bases.map((b) => `${b}USDT`)));
+      const resp = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${symbolsParam}`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!resp.ok) throw new Error(`Binance tickers failed: ${resp.status}`);
+      return (await resp.json()) as any[];
     });
-    if (!resp.ok) throw new Error(`Binance tickers failed: ${resp.status}`);
-    const rows = (await resp.json()) as any[];
-    return rows.map((r) => {
-      const base = String(r.symbol).replace(/USDT$/, '');
-      const price = Number(r.lastPrice);
-      return {
-        symbol: `${base}/USDT`,
-        name: COIN_NAMES[base] || base,
-        price,
-        change24h: Number(r.priceChangePercent),
-        volume24h: Number(r.quoteVolume),
-        marketCap: 0,
-        high24h: Number(r.highPrice),
-        low24h: Number(r.lowPrice),
-        sparkline: [],
-      };
-    });
+    return mapBinanceTickers(rows);
   });
 }
 

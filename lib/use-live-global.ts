@@ -28,9 +28,17 @@ export function useLiveGlobal(intervalMs = 60000) {
       if (cache && Date.now() - cache.t < 60_000) {
         setData(cache.v);
       } else {
-        const resp = await fetch(GLOBAL_URL, { headers: { Accept: 'application/json' } });
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const json = (await resp.json()) as { data?: any };
+        // Same-origin proxy pehle (mobile-safe), direct CoinGecko fallback.
+        let json: { data?: any };
+        try {
+          const resp = await fetch('/api/market?action=global', { headers: { Accept: 'application/json' } });
+          if (!resp.ok) throw new Error(`proxy ${resp.status}`);
+          json = await resp.json();
+        } catch {
+          const resp = await fetch(GLOBAL_URL, { headers: { Accept: 'application/json' } });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          json = await resp.json();
+        }
         const d = json?.data;
         if (!d) throw new Error('Invalid global data');
         const value: GlobalMarketData = {

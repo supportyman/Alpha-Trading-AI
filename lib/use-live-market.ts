@@ -1,12 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { INITIAL_COINS, tickCoin } from './market-data';
+import { INITIAL_COINS } from './market-data';
 import type { Coin } from './types';
 import { fetchCoinsDirect, fetchCoinsFallback, fetchKlinesDirect } from './binance-direct';
-
-const EDGE_FUNCTION_URL = `${process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || ''}/functions/v1/market-data`;
-const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
 
 export function useLiveMarket(intervalMs = 5000) {
   const [coins, setCoins] = useState<Coin[]>(INITIAL_COINS);
@@ -15,11 +12,10 @@ export function useLiveMarket(intervalMs = 5000) {
 
   const fetchLive = useCallback(async () => {
     try {
-      // Direct CoinGecko → Binance fallback. Supabase Edge Function ab 402 deti hai.
+      // Binance 24hr ticker (same-origin proxy se) sabse reliable —
+      // ek call me saare coins ki LIVE price. CoinGecko secondary.
       let live: Coin[];
       try {
-        // Binance 24hr ticker sabse reliable — ek call me saare coins ki LIVE price.
-        // CoinGecko rate-limit (429) ho sakta hai, isliye secondary nahi primary.
         live = await fetchCoinsFallback();
       } catch {
         live = await fetchCoinsDirect();
@@ -35,25 +31,14 @@ export function useLiveMarket(intervalMs = 5000) {
   useEffect(() => {
     fetchLive();
     timer.current = setInterval(() => {
-      // Re-fetch live data every interval; if live fails, simulate tick on last known data
-      fetchLive().then(() => {
-        // if fetch succeeded, usingLive is true; the interval will keep refreshing
-      });
+      void fetchLive();
     }, intervalMs);
 
-    // Sub-second simulation for smooth price flicker between fetches (only if not live)
-    const flickerTimer = setInterval(() => {
-      setUsingLive((live) => {
-        if (!live) {
-          setCoins((prev) => prev.map((c) => tickCoin(c)));
-        }
-        return live;
-      });
-    }, 1500);
-
+    // Koi fake flicker/simulation nahi — live na aaye to price ko
+    // artificially move nahi karte. Seed sirf tab tak dikhta hai jab tak
+    // pehli live fetch successful na ho.
     return () => {
       if (timer.current) clearInterval(timer.current);
-      clearInterval(flickerTimer);
     };
   }, [fetchLive, intervalMs]);
 

@@ -43,6 +43,21 @@ const INTERVALS: Record<string, string> = {
   '1': '1m', '5': '5m', '15': '15m', '60': '1h', '240': '4h', '1440': '1d',
 };
 
+// Same-origin proxy pehle — mobile par direct Binance block ho sakta hai.
+async function fetchBinance(action: 'klines' | 'aggTrades', params: Record<string, string | number>): Promise<any> {
+  const qs = new URLSearchParams({ action, ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])) }).toString();
+  try {
+    const resp = await fetch(`/api/market?${qs}`, { headers: { Accept: 'application/json' } });
+    if (!resp.ok) throw new Error(`proxy ${resp.status}`);
+    return await resp.json();
+  } catch {
+    const direct = new URLSearchParams(Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)]))).toString();
+    const resp = await fetch(`https://api.binance.com/api/v3/${action}?${direct}`, { headers: { Accept: 'application/json' } });
+    if (!resp.ok) throw new Error(`Binance ${action} failed: ${resp.status}`);
+    return await resp.json();
+  }
+}
+
 function normalize(symbol: string): string {
   return String(symbol || '').replace(/\//g, '').toUpperCase();
 }
@@ -64,10 +79,9 @@ async function getRaw(
 ): Promise<{ candles: RawCandle[]; trades: { p: number; q: number; T: number; m: boolean }[] }> {
   const key = `foot:${binanceSymbol}:${interval}:${candleCount}`;
   return cached(key, 30_000, async () => {
-    const base = 'https://api.binance.com/api/v3';
-    const kl = await fetch(`${base}/klines?symbol=${binanceSymbol}&interval=${interval}&limit=${candleCount}`);
-    if (!kl.ok) throw new Error(`Binance klines failed: ${kl.status}`);
-    const raw = (await kl.json()) as unknown[][];
+    const raw = (await fetchBinance('klines', {
+      symbol: binanceSymbol, interval, limit: candleCount,
+    })) as unknown[][];
     const candles: RawCandle[] = raw.map((r) => ({
       openTime: Number(r[0]),
       open: parseFloat(r[1] as string),
@@ -81,9 +95,10 @@ async function getRaw(
 
     const startTime = candles[0].openTime;
     const endTime = candles[candles.length - 1].closeTime;
-    const ag = await fetch(`${base}/aggTrades?symbol=${binanceSymbol}&startTime=${startTime}&endTime=${endTime}&limit=1000`);
-    if (!ag.ok) throw new Error(`Binance aggTrades failed: ${ag.status}`);
-    const trades = ((await ag.json()) as any[]).map((t) => ({
+    const agRows = await fetchBinance('aggTrades', {
+      symbol: binanceSymbol, startTime, endTime, limit: 1000,
+    });
+    const trades = (agRows as any[]).map((t) => ({
       p: parseFloat(t.p),
       q: parseFloat(t.q),
       T: Number(t.T),

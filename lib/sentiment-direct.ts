@@ -22,11 +22,19 @@ type Fng = { value: number; label: string; source?: string };
 
 async function fetchFng(): Promise<Fng> {
   return cached('fng', 5 * 60_000, async () => {
-    const resp = await fetch('https://api.alternative.me/fng/?limit=1&format=json', {
-      headers: { Accept: 'application/json' },
-    });
-    if (!resp.ok) throw new Error(`alternative.me HTTP ${resp.status}`);
-    const json = (await resp.json()) as { data?: { value: string; value_classification: string }[] };
+    // Same-origin proxy pehle (mobile-safe), direct fallback.
+    let json: { data?: { value: string; value_classification: string }[] };
+    try {
+      const resp = await fetch('/api/market?action=fng', { headers: { Accept: 'application/json' } });
+      if (!resp.ok) throw new Error(`proxy ${resp.status}`);
+      json = await resp.json();
+    } catch {
+      const resp = await fetch('https://api.alternative.me/fng/?limit=1&format=json', {
+        headers: { Accept: 'application/json' },
+      });
+      if (!resp.ok) throw new Error(`alternative.me HTTP ${resp.status}`);
+      json = await resp.json();
+    }
     const row = json.data && json.data[0];
     if (!row) throw new Error('alternative.me: empty data');
     const value = Number(row.value);
