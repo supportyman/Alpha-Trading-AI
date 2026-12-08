@@ -144,6 +144,9 @@ export function AppShell({ activeView, onNavigate, children }: AppShellProps) {
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             Scanning 15 major coins via live exchange feeds.
           </p>
+          <p className="mt-1 font-mono text-[9px] text-primary/70">
+            BUILD 2026-12-08 · LIVE-PROXY v2
+          </p>
         </div>
       </div>
     </aside>
