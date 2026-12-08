@@ -7,9 +7,23 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
-const BINANCE = 'https://api.binance.com/api/v3';
+// Binance blocks some server regions (HTTP 451). Try several public hosts.
+const BINANCE_BASES = [
+  'https://data-api.binance.vision/api/v3',
+  'https://api.binance.com/api/v3',
+  'https://api1.binance.com/api/v3',
+  'https://api2.binance.com/api/v3',
+  'https://api3.binance.com/api/v3',
+];
 const COINGECKO = 'https://api.coingecko.com/api/v3';
 const FNG = 'https://api.alternative.me/fng/?limit=1&format=json';
+
+const COIN_IDS: Record<string, string> = {
+  BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana', XRP: 'ripple', BNB: 'binancecoin',
+  ADA: 'cardano', AVAX: 'avalanche-2', LINK: 'chainlink', DOGE: 'dogecoin', DOT: 'polkadot',
+  MATIC: 'matic-network', ARB: 'arbitrum', OP: 'optimism', INJ: 'injective-protocol', SUI: 'sui',
+  COW: 'cow-protocol', BANK: 'banker-dao', ACE: 'fusionist', HEI: 'heima-network',
+};
 
 const SYMBOLS = [
   'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT', 'ADAUSDT', 'AVAXUSDT',
@@ -33,6 +47,39 @@ async function get(url: string, ttlMs: number) {
   return data;
 }
 
+async function binanceGet(path: string, ttlMs: number) {
+  let last: unknown;
+  for (const base of BINANCE_BASES) {
+    try {
+      return await get(`${base}${path}`, ttlMs);
+    } catch (err) {
+      last = err;
+    }
+  }
+  throw last instanceof Error ? last : new Error('All Binance hosts failed');
+}
+
+async function coinGeckoTickers() {
+  const ids = Object.values(COIN_IDS).join(',');
+  const rows = (await get(
+    `${COINGECKO}/coins/markets?vs_currency=usd&ids=${ids}&price_change_percentage=24h`,
+    30_000
+  )) as any[];
+  const byId = new Map(rows.map((r) => [String(r.id), r]));
+  return Object.entries(COIN_IDS).flatMap(([base, id]) => {
+    const r: any = byId.get(id);
+    if (!r) return [];
+    return [{
+      symbol: `${base}USDT`,
+      lastPrice: String(r.current_price ?? 0),
+      priceChangePercent: String(r.price_change_percentage_24h ?? 0),
+      quoteVolume: String(r.total_volume ?? 0),
+      highPrice: String(r.high_24h ?? r.current_price ?? 0),
+      lowPrice: String(r.low_24h ?? r.current_price ?? 0),
+    }];
+  });
+}
+
 function bad(message: string) {
   return NextResponse.json({ error: message }, { status: 400 });
 }
@@ -43,8 +90,14 @@ export async function GET(req: NextRequest) {
 
   try {
     if (action === 'ticker') {
-      const url = `${BINANCE}/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(SYMBOLS))}`;
-      const data = await get(url, 20_000);
+      const path = `/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(SYMBOLS))}`;
+      let data: unknown;
+      try {
+        data = await binanceGet(path, 20_000);
+      } catch {
+        // CoinGecko works from server regions where Binance returns 451.
+        data = await coinGeckoTickers();
+      }
       return NextResponse.json(data, { headers: { 'Cache-Control': 'public, s-maxage=20' } });
     }
 
@@ -55,20 +108,20 @@ export async function GET(req: NextRequest) {
       if (action === 'klines' && !INTERVALS.has(interval)) return bad('Invalid interval');
       const limit = Math.min(1000, Math.max(1, Number(p.get('limit')) || (action === 'klines' ? 200 : 1000)));
 
-      let url: string;
+      let path: string;
       let ttl: number;
       if (action === 'klines') {
-        url = `${BINANCE}/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
+        path = `/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
         ttl = 60_000;
       } else {
         const startTime = Number(p.get('startTime')) || 0;
         const endTime = Number(p.get('endTime')) || 0;
-        url = `${BINANCE}/aggTrades?symbol=${symbol}&limit=${limit}` +
+        path = `/aggTrades?symbol=${symbol}&limit=${limit}` +
           (startTime ? `&startTime=${startTime}` : '') +
           (endTime ? `&endTime=${endTime}` : '');
         ttl = 30_000;
       }
-      const data = await get(url, ttl);
+      const data = await binanceGet(path, ttl);
       return NextResponse.json(data, { headers: { 'Cache-Control': `public, s-maxage=${Math.floor(ttl / 1000)}` } });
     }
 
