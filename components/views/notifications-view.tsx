@@ -71,6 +71,9 @@ export function NotificationsView() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      // Signed-in users hi ka journal dikhao — anon query 401 deta hai.
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
       const { data } = await supabase
         .from('journal_entries')
         .select('id, symbol, outcome, pnl, closed_at')
