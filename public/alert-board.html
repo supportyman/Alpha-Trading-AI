@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TradeEd Alerts — Second Display</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0b1120;
+      color: #e2e8f0;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 14px 16px;
+      background: #111c33;
+      border-bottom: 1px solid #1e293b;
+    }
+    header b { font-size: 14px; color: #7dd3fc; }
+    header span { font-size: 10px; color: #64748b; }
+    #list { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .card {
+      border: 1px solid #334155;
+      border-left: 4px solid #38bdf8;
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: #111c33;
+      animation: slide .18s ease;
+    }
+    .card.success { border-left-color: #22c55e; }
+    .card.warning { border-left-color: #f59e0b; }
+    .card.error { border-left-color: #ef4444; }
+    .card h3 { margin: 0 0 6px; font-size: 13px; line-height: 1.35; }
+    .card p { margin: 0; font-size: 11px; color: #94a3b8; line-height: 1.5; }
+    .card time { display: block; margin-top: 6px; font-size: 10px; color: #475569; }
+    .empty { text-align: center; color: #475569; font-size: 12px; margin-top: 40vh; }
+    @keyframes slide { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <b>TradeEd Alerts</b>
+    <span>second display · no sound</span>
+  </header>
+  <div id="list"><p class="empty">Waiting for trading setups…</p></div>
+
+  <script>
+    var DURATION = 8000; // pehle se 2 second zyada — aapko dekhne ka time mile
+    var MAX = 6;
+    var list = document.getElementById('list');
+
+    function render(data) {
+      var empty = list.querySelector('.empty');
+      if (empty) empty.remove();
+
+      var card = document.createElement('div');
+      card.className = 'card ' + (data.severity || 'info');
+
+      var h = document.createElement('h3');
+      h.textContent = data.title || 'Alert';
+      card.appendChild(h);
+
+      if (data.body) {
+        var p = document.createElement('p');
+        p.textContent = data.body;
+        card.appendChild(p);
+      }
+
+      var t = document.createElement('time');
+      t.textContent = new Date().toLocaleTimeString();
+      card.appendChild(t);
+
+      list.insertBefore(card, list.firstChild);
+      while (list.children.length > MAX) list.removeChild(list.lastChild);
+
+      setTimeout(function () {
+        if (card.parentNode) card.parentNode.removeChild(card);
+        if (!list.children.length) {
+          var e = document.createElement('p');
+          e.className = 'empty';
+          e.textContent = 'Waiting for trading setups…';
+          list.appendChild(e);
+        }
+      }, DURATION);
+    }
+
+    window.addEventListener('message', function (event) {
+      if (event.origin !== location.origin) return;
+      var d = event.data;
+      if (d && d.__tradeduAlert) render(d);
+    });
+  </script>
+</body>
+</html>

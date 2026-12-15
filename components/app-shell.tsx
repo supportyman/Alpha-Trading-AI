@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import type { ViewKey } from '@/lib/types';
-import { enableDesktopAlerts, isDesktopEnabled } from '@/lib/desktop-notify';
+import { enableDesktopAlerts, isDesktopEnabled, isSecondScreenEnabled, openSecondScreenAlerts } from '@/lib/desktop-notify';
 
 interface NavItem {
   key: ViewKey;
@@ -204,6 +204,7 @@ export function AppShell({ activeView, onNavigate, children }: AppShellProps) {
               title={isDesktopEnabled() ? 'Notifications enabled — open center' : 'Click to enable desktop alerts'}
               onClick={() => {
                 if (!isDesktopEnabled()) void enableDesktopAlerts();
+                if (isSecondScreenEnabled()) openSecondScreenAlerts();
                 onNavigate('notifications');
               }}
             >

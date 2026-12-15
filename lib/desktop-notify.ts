@@ -1,11 +1,15 @@
 'use client';
 
-// Desktop notifications + short sound for live trading alerts.
-// Browser permission sirf user click par mangi jati hai (enable toggle).
-// Koi external service ya paid API nahi.
+// Trading-setup alerts only. Sound is OFF by default and stays off.
+// Second display: a dedicated popup window is opened (on user click) and
+// positioned to the right of the primary screen. OS notifications are the
+// fallback because browsers cannot choose a physical monitor for them.
 
 const KEY_ENABLED = 'alphatrade-desktop-alerts';
+const KEY_SECOND = 'alphatrade-second-display';
 const KEY_SOUND = 'alphatrade-alert-sound';
+const BOARD_URL = '/alert-board.html';
+const BOARD_NAME = 'tradedu-alert-board';
 
 type Severity = 'info' | 'success' | 'warning' | 'error';
 export interface DesktopAlert {
@@ -15,6 +19,7 @@ export interface DesktopAlert {
   severity?: Severity;
 }
 
+let alertWin: Window | null = null;
 let audioCtx: AudioContext | null = null;
 
 function unlockAudio() {
@@ -23,47 +28,20 @@ function unlockAudio() {
     if (AC && !audioCtx) audioCtx = new AC();
     void audioCtx?.resume?.();
   } catch {
-    // audio blocked — notification still works
+    // audio blocked — alert still works
   }
 }
 
-export function isDesktopEnabled(): boolean {
-  if (typeof window === 'undefined') return false;
-  return localStorage.getItem(KEY_ENABLED) === '1';
-}
-
+// Default OFF — aap khud toggle se on kar sakte hain.
 export function isSoundEnabled(): boolean {
-  if (typeof window === 'undefined') return true;
-  return localStorage.getItem(KEY_SOUND) !== '0';
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem(KEY_SOUND) === '1';
 }
 
 export function setSoundEnabled(enabled: boolean) {
   if (typeof window === 'undefined') return;
   localStorage.setItem(KEY_SOUND, enabled ? '1' : '0');
   if (enabled) unlockAudio();
-}
-
-export function disableDesktopAlerts() {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem(KEY_ENABLED, '0');
-}
-
-export async function enableDesktopAlerts(): Promise<boolean> {
-  if (typeof window === 'undefined') return false;
-  if (!('Notification' in window)) return false;
-  try {
-    let permission = Notification.permission;
-    if (permission === 'default') permission = await Notification.requestPermission();
-    if (permission === 'granted') {
-      localStorage.setItem(KEY_ENABLED, '1');
-      unlockAudio();
-      return true;
-    }
-    localStorage.setItem(KEY_ENABLED, '0');
-    return false;
-  } catch {
-    return false;
-  }
 }
 
 export function playBeep(severity: Severity = 'info') {
@@ -80,7 +58,7 @@ export function playBeep(severity: Severity = 'info') {
       osc.frequency.value = freq;
       const start = now + i * 0.16;
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.09, start + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.12);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
@@ -88,12 +66,81 @@ export function playBeep(severity: Severity = 'info') {
       osc.stop(start + 0.13);
     }
   } catch {
-    // sound is optional
+    // sound optional
+  }
+}
+
+export function isDesktopEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem(KEY_ENABLED) === '1';
+}
+
+export function isSecondScreenEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem(KEY_SECOND) === '1';
+}
+
+/** Must be called from a user gesture (click) — popup blockers require it. */
+export function openSecondScreenAlerts(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (alertWin && !alertWin.closed) {
+    alertWin.focus();
+    return true;
+  }
+  const left = Math.max(0, window.screen.width + 10);
+  const features = `popup=yes,width=390,height=560,left=${left},top=20`;
+  const win = window.open(BOARD_URL, BOARD_NAME, features);
+  if (!win) return false;
+  alertWin = win;
+  localStorage.setItem(KEY_SECOND, '1');
+  localStorage.setItem(KEY_ENABLED, '1');
+  return true;
+}
+
+export function closeSecondScreenAlerts() {
+  if (alertWin && !alertWin.closed) alertWin.close();
+  alertWin = null;
+  if (typeof window !== 'undefined') localStorage.setItem(KEY_SECOND, '0');
+}
+
+export function disableDesktopAlerts() {
+  if (typeof window === 'undefined') return;
+  closeSecondScreenAlerts();
+  localStorage.setItem(KEY_ENABLED, '0');
+}
+
+export async function enableDesktopAlerts(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  if (!('Notification' in window)) return false;
+  try {
+    let permission = Notification.permission;
+    if (permission === 'default') permission = await Notification.requestPermission();
+    if (permission === 'granted') {
+      localStorage.setItem(KEY_ENABLED, '1');
+      return true;
+    }
+    localStorage.setItem(KEY_ENABLED, '0');
+    return false;
+  } catch {
+    return false;
   }
 }
 
 export function sendDesktopAlert(alert: DesktopAlert) {
   if (!isDesktopEnabled()) return;
+
+  // 1) Dedicated alert board on the second display (8s on screen).
+  if (isSecondScreenEnabled() && alertWin && !alertWin.closed) {
+    try {
+      alertWin.postMessage({ __tradeduAlert: true, ...alert }, window.location.origin);
+      playBeep(alert.severity); // sirf tab jab aap ne Sound ON kiya ho
+      return;
+    } catch {
+      // fall through to OS notification
+    }
+  }
+
+  // 2) Fallback: OS notification. Placement is controlled by the OS/browser.
   try {
     if ('Notification' in window && Notification.permission === 'granted') {
       const n = new Notification(alert.title, {
@@ -104,7 +151,7 @@ export function sendDesktopAlert(alert: DesktopAlert) {
       n.onerror = () => undefined;
     }
   } catch {
-    // some browsers block notifications in inactive tabs — sound still plays
+    // inactive tab / browser policy — silently skip
   }
-  playBeep(alert.severity);
+  playBeep(alert.severity); // sirf tab jab aap ne Sound ON kiya ho
 }

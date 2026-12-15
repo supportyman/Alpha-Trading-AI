@@ -19,6 +19,9 @@ import {
   isDesktopEnabled,
   isSoundEnabled,
   setSoundEnabled,
+  isSecondScreenEnabled,
+  openSecondScreenAlerts,
+  closeSecondScreenAlerts,
 } from '@/lib/desktop-notify';
 
 interface DerivedNotification {
@@ -64,6 +67,7 @@ export function NotificationsView() {
   const [channels, setChannels] = useState({ web: true, email: false, telegram: false, push: false });
   const [desktopOn, setDesktopOn] = useState(() => isDesktopEnabled());
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
+  const [secondScreenOn, setSecondScreenOn] = useState(() => isSecondScreenEnabled());
   const [permError, setPermError] = useState(false);
 
   useEffect(() => {
@@ -237,7 +241,7 @@ export function NotificationsView() {
               <ChannelRow label="In-App Alerts" desc="Live — shown on this page" enabled={channels.web} onToggle={(v) => setChannels({ ...channels, web: v })} />
               <ChannelRow
                 label="Desktop Alerts"
-                desc={desktopOn ? 'Browser popups + sound — app open honi chahiye' : 'Enable karein (browser permission)'}
+                desc={desktopOn ? 'Browser popups — app open honi chahiye' : 'Enable karein (browser permission)'}
                 enabled={desktopOn}
                 onToggle={(v) => {
                   void (async () => {
@@ -254,8 +258,23 @@ export function NotificationsView() {
                 }}
               />
               <ChannelRow
+                label="Second Display Alerts"
+                desc={secondScreenOn ? 'Alerts doosre screen par — khidki khuli rehne dein' : 'Doosre monitor par alag alert window kholein'}
+                enabled={secondScreenOn}
+                onToggle={(v) => {
+                  if (v) {
+                    const ok = openSecondScreenAlerts();
+                    setSecondScreenOn(ok);
+                    setDesktopOn(ok || desktopOn);
+                  } else {
+                    closeSecondScreenAlerts();
+                    setSecondScreenOn(false);
+                  }
+                }}
+              />
+              <ChannelRow
                 label="Alert Sound"
-                desc="Har notification ke saath chhota beep"
+                desc={soundOn ? 'On — har alert ke saath chhota beep' : 'Off — sirf visual popup (default)'}
                 enabled={soundOn}
                 onToggle={(v) => { setSoundEnabled(v); setSoundOn(v); }}
               />
