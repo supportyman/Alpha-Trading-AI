@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bell, Zap, Target, ShieldAlert, TrendingUp, TrendingDown, Newspaper,
   Settings, Check, CalendarClock, Loader2, WifiOff,
@@ -19,7 +19,6 @@ import {
   isDesktopEnabled,
   isSoundEnabled,
   setSoundEnabled,
-  sendDesktopAlert,
 } from '@/lib/desktop-notify';
 
 interface DerivedNotification {
@@ -66,7 +65,6 @@ export function NotificationsView() {
   const [desktopOn, setDesktopOn] = useState(() => isDesktopEnabled());
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
   const [permError, setPermError] = useState(false);
-  const sentRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
@@ -144,22 +142,8 @@ export function NotificationsView() {
     return list;
   }, [coins, news, events, closedTrades]);
 
-  // Desktop popups + sound for every NEW derived alert (mover, high-impact
-  // news/calendar, closed trade). Dedup by id so the same alert never repeats.
-  useEffect(() => {
-    if (!desktopOn) return;
-    const fresh = derived.filter((n) => !sentRef.current.has(n.id)).slice(0, 3);
-    for (const n of fresh) {
-      sentRef.current.add(n.id);
-      sendDesktopAlert({
-        title: n.title,
-        body: n.message,
-        tag: n.id,
-        severity: n.severity,
-      });
-    }
-  }, [derived, desktopOn]);
-
+  // Desktop popups are reserved for TRADING SETUPS only (signal, scanner,
+  // trade-opportunity). News / calendar / movers stay in-app — no desktop popup.
   const items = derived;
   const unread = items.filter((n) => !readIds.has(n.id)).length;
   const markAllRead = () => setReadIds(new Set(items.map((n) => n.id)));
@@ -291,6 +275,9 @@ export function NotificationsView() {
               <CardTitle className="text-base">Live Alert Triggers</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
+              <p className="text-[11px] text-muted-foreground">
+                Desktop popups sirf trading setups ke liye hain (AI Signals, Smart Scanner, Trade Opportunity). Neeche wale sirf is page me dikhenge.
+              </p>
               {[
                 { label: 'Big 24h movers (≥5%)', active: true },
                 { label: 'High-impact news', active: true },
@@ -299,8 +286,8 @@ export function NotificationsView() {
               ].map((t) => (
                 <div key={t.label} className="flex items-center justify-between rounded-md border border-border bg-secondary/30 px-3 py-2">
                   <span className="text-xs">{t.label}</span>
-                  <Badge variant="outline" className="border-success/40 px-1.5 py-0 text-[10px] text-success">
-                    Live
+                  <Badge variant="outline" className="px-1.5 py-0 text-[10px] text-muted-foreground">
+                    In-app
                   </Badge>
                 </div>
               ))}

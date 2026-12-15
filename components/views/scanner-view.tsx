@@ -30,6 +30,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfidenceRing } from '@/components/confidence-ring';
 import { useLiveMarket, formatPrice, formatPct } from '@/lib/use-live-market';
+import { sendDesktopAlert } from '@/lib/desktop-notify';
 import { useLiveGlobal } from '@/lib/use-live-global';
 import { Sparkline } from '@/components/sparkline';
 import { runScanner } from '@/lib/scanner-engine';
@@ -54,6 +55,7 @@ export function ScannerView() {
   // Always read the freshest coins inside the interval without re-registering it
   const coinsRef = useRef(coins);
   useEffect(() => { coinsRef.current = coins; }, [coins]);
+  const notifiedRef = useRef<Set<string>>(new Set());
 
   const scan = useCallback(async () => {
     setLoading(true);
@@ -63,6 +65,23 @@ export function ScannerView() {
       setLastScan(new Date());
       if (live.length > 0) {
         setSelected((prev) => live.find((r) => r.symbol === prev?.symbol) ?? live[0]);
+
+        // Desktop popup sirf NAYE high-confluence scanner setups ke liye
+        // (max 2 per scan) — news ya low-score results par nahi.
+        const fresh = live
+          .filter((r) => r.confidence >= 80)
+          .filter((r) => !notifiedRef.current.has(`${r.symbol}-${r.bestStrategy}-${r.direction}`))
+          .slice(0, 2);
+        for (const r of fresh) {
+          const key = `${r.symbol}-${r.bestStrategy}-${r.direction}`;
+          notifiedRef.current.add(key);
+          sendDesktopAlert({
+            title: `Smart Coin Scanner · ${r.symbol} ${r.direction}`,
+            body: `Confluence ${r.confidence}/100 · ${r.bestStrategy.toUpperCase()} · Entry ${formatPrice(r.entry)} · TP1 ${formatPrice(r.tp1)} · SL ${formatPrice(r.stopLoss)} · RR ${r.riskReward}`,
+            tag: `scanner-${key}`,
+            severity: r.direction === 'LONG' ? 'success' : 'warning',
+          });
+        }
       } else {
         setSelected(null);
       }
