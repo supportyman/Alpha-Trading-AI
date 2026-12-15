@@ -164,6 +164,21 @@ export function sendDesktopAlert(alert: DesktopAlert) {
   // 1) Second-display mode: ONLY the board window. Kabhi bhi OS notification
   //    nahi — warna pehle display par popup aa jata hai (user ka complaint).
   if (isSecondScreenEnabled()) {
+    // Purani board window wapas pakdo (page reload ke baad reference kho jata hai).
+    if ((!alertWin || alertWin.closed) && typeof window !== 'undefined') {
+      try {
+        const left = Math.max(0, window.screen.width + 10);
+        const recovered = window.open(BOARD_URL, BOARD_NAME, `popup=yes,width=390,height=560,left=${left},top=20`);
+        if (recovered && !recovered.closed) {
+          alertWin = recovered;
+          boardReady = false;
+          recovered.postMessage({ __tradeduPing: true }, window.location.origin);
+        }
+      } catch {
+        // popup blocked — queue me reh jayega
+      }
+    }
+
     // Board abhi load ho raha ho to message queue me rakho — ready hone par
     // automatically flush hoga. OS notification bilkul nahi (pehla display safe).
     if (boardReady && alertWin && !alertWin.closed) {

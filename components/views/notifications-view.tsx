@@ -289,11 +289,11 @@ export function NotificationsView() {
                 size="sm"
                 className="w-full gap-1.5"
                 onClick={() => {
-                  if (!secondScreenOn) {
-                    const ok = openSecondScreenAlerts();
-                    setSecondScreenOn(ok);
-                    setDesktopOn(ok || desktopOn);
-                  }
+                  // Har click par reference fresh karo — page reload ke baad
+                  // purani window ka handle naye JS context me nahi hota.
+                  const ok = openSecondScreenAlerts();
+                  setSecondScreenOn(ok);
+                  setDesktopOn(ok || desktopOn);
                   sendDesktopAlert({
                     title: 'Test Alert — Second Display',
                     body: 'Agar ye doosre screen ki window me dikh gaya to setup sahi hai.',
