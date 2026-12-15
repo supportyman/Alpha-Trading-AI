@@ -5,7 +5,8 @@
 // Sound is optional and OFF by default.
 
 const KEY_ENABLED = 'alphatrade-desktop-alerts';
-const KEY_SOUND = 'alphatrade-alert-sound';
+// Naya key — purana OFF value migrate na ho, default sound ON rahe.
+const KEY_SOUND = 'alphatrade-alert-sound-v2';
 
 type Severity = 'info' | 'success' | 'warning' | 'error';
 export interface DesktopAlert {
@@ -33,8 +34,8 @@ export function isDesktopEnabled(): boolean {
 }
 
 export function isSoundEnabled(): boolean {
-  if (typeof window === 'undefined') return false;
-  return localStorage.getItem(KEY_SOUND) === '1';
+  if (typeof window === 'undefined') return true;
+  return localStorage.getItem(KEY_SOUND) !== '0';
 }
 
 export function setSoundEnabled(enabled: boolean) {
@@ -56,6 +57,7 @@ export async function enableDesktopAlerts(): Promise<boolean> {
     if (permission === 'default') permission = await Notification.requestPermission();
     if (permission === 'granted') {
       localStorage.setItem(KEY_ENABLED, '1');
+      if (isSoundEnabled()) unlockAudio();
       return true;
     }
     localStorage.setItem(KEY_ENABLED, '0');
