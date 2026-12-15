@@ -129,18 +129,31 @@ export async function enableDesktopAlerts(): Promise<boolean> {
 export function sendDesktopAlert(alert: DesktopAlert) {
   if (!isDesktopEnabled()) return;
 
-  // 1) Dedicated alert board on the second display (8s on screen).
-  if (isSecondScreenEnabled() && alertWin && !alertWin.closed) {
-    try {
-      alertWin.postMessage({ __tradeduAlert: true, ...alert }, window.location.origin);
-      playBeep(alert.severity); // sirf tab jab aap ne Sound ON kiya ho
-      return;
-    } catch {
-      // fall through to OS notification
+  // 1) Second-display mode: ONLY the board window. Kabhi bhi OS notification
+  //    nahi — warna pehle display par popup aa jata hai (user ka complaint).
+  if (isSecondScreenEnabled()) {
+    let win = alertWin && !alertWin.closed ? alertWin : null;
+    if (!win) {
+      // Purani named window wapas pakadne ki koshish (agar refresh hua ho).
+      try {
+        win = window.open('', BOARD_NAME);
+      } catch {
+        win = null;
+      }
+      if (win) alertWin = win;
     }
+    if (win && !win.closed) {
+      try {
+        win.postMessage({ __tradeduAlert: true, ...alert }, window.location.origin);
+        playBeep(alert.severity); // sirf tab jab aap ne Sound ON kiya ho
+      } catch {
+        // board message fail — OS par bhi nahi bhejenge (pehla display disturb nahi)
+      }
+    }
+    return;
   }
 
-  // 2) Fallback: OS notification. Placement is controlled by the OS/browser.
+  // 2) Normal mode: OS notification. Placement OS/browser control karta hai.
   try {
     if ('Notification' in window && Notification.permission === 'granted') {
       const n = new Notification(alert.title, {

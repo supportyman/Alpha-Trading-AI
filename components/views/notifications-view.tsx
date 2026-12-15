@@ -22,6 +22,7 @@ import {
   isSecondScreenEnabled,
   openSecondScreenAlerts,
   closeSecondScreenAlerts,
+  sendDesktopAlert,
 } from '@/lib/desktop-notify';
 
 interface DerivedNotification {
@@ -283,6 +284,26 @@ export function NotificationsView() {
                   Browser ne permission deny kar di — address bar ke lock icon se notifications allow karein.
                 </p>
               )}
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full gap-1.5"
+                onClick={() => {
+                  if (!secondScreenOn) {
+                    const ok = openSecondScreenAlerts();
+                    setSecondScreenOn(ok);
+                    setDesktopOn(ok || desktopOn);
+                  }
+                  sendDesktopAlert({
+                    title: 'Test Alert — Second Display',
+                    body: 'Agar ye doosre screen ki window me dikh gaya to setup sahi hai.',
+                    tag: 'test-alert',
+                    severity: 'info',
+                  });
+                }}
+              >
+                <Bell className="h-3.5 w-3.5" /> Send Test Alert
+              </Button>
               <ChannelRow label="Email Alerts" desc="Coming soon" enabled={channels.email} onToggle={(v) => setChannels({ ...channels, email: v })} />
               <ChannelRow label="Telegram" desc="Coming soon" enabled={channels.telegram} onToggle={(v) => setChannels({ ...channels, telegram: v })} />
               <ChannelRow label="Mobile Push" desc="Coming soon" enabled={channels.push} onToggle={(v) => setChannels({ ...channels, push: v })} />
