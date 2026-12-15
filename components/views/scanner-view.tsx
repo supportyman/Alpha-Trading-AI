@@ -30,7 +30,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfidenceRing } from '@/components/confidence-ring';
 import { useLiveMarket, formatPrice, formatPct } from '@/lib/use-live-market';
-import { sendDesktopAlert } from '@/lib/desktop-notify';
+import { sendDesktopAlert, shouldNotifyOnce } from '@/lib/desktop-notify';
 import { useLiveGlobal } from '@/lib/use-live-global';
 import { Sparkline } from '@/components/sparkline';
 import { runScanner } from '@/lib/scanner-engine';
@@ -74,6 +74,7 @@ export function ScannerView() {
           .slice(0, 2);
         for (const r of fresh) {
           const key = `${r.symbol}-${r.bestStrategy}-${r.direction}`;
+          if (notifiedRef.current.has(key) || !shouldNotifyOnce(`scanner-${key}`)) continue;
           notifiedRef.current.add(key);
           sendDesktopAlert({
             title: `Smart Coin Scanner · ${r.symbol} ${r.direction}`,

@@ -25,7 +25,7 @@ import { generateSignals } from '@/lib/signal-engine';
 import type { TradeSignal } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { DisclaimerBanner } from './dashboard-view';
-import { sendDesktopAlert } from '@/lib/desktop-notify';
+import { sendDesktopAlert, shouldNotifyOnce } from '@/lib/desktop-notify';
 
 const HIGH_CONFIDENCE = 75;
 
@@ -66,6 +66,9 @@ export function SignalsView({ selectedSignal }: { selectedSignal?: TradeSignal |
         (s) => s.confidence >= HIGH_CONFIDENCE && !notifiedRef.current.has(s.id),
       );
       for (const sig of newOpportunities) {
+        if (notifiedRef.current.has(sig.id)) continue;
+        // 30 minute cooldown — wahi purana signal baar baar na aaye.
+        if (!shouldNotifyOnce(`signal-${sig.id}`)) continue;
         notifiedRef.current.add(sig.id);
         sendDesktopAlert({
           title: `${sig.symbol} ${sig.direction} · Confluence ${sig.confidence}/100`,

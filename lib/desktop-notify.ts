@@ -7,6 +7,8 @@
 const KEY_ENABLED = 'alphatrade-desktop-alerts';
 // Naya key — purana OFF value migrate na ho, default sound ON rahe.
 const KEY_SOUND = 'alphatrade-alert-sound-v2';
+const SENT_PREFIX = 'alphatrade-sent-';
+const COOLDOWN_MS = 30 * 60_000; // ek hi setup ki doosri notification 30 min tak nahi
 
 type Severity = 'info' | 'success' | 'warning' | 'error';
 export interface DesktopAlert {
@@ -90,6 +92,20 @@ export function playBeep(severity: Severity = 'info') {
     }
   } catch {
     // sound is optional
+  }
+}
+
+/** Ek hi signal/setup ki notification 30 minute me sirf ek dafa. */
+export function shouldNotifyOnce(id: string, cooldownMs = COOLDOWN_MS): boolean {
+  if (typeof window === 'undefined' || !isDesktopEnabled()) return false;
+  try {
+    const key = `${SENT_PREFIX}${id}`;
+    const last = Number(localStorage.getItem(key) || 0);
+    if (Date.now() - last < cooldownMs) return false;
+    localStorage.setItem(key, String(Date.now()));
+    return true;
+  } catch {
+    return true;
   }
 }
 

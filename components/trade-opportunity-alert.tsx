@@ -14,7 +14,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { generateSignals } from '@/lib/signal-engine';
-import { sendDesktopAlert } from '@/lib/desktop-notify';
+import { sendDesktopAlert, shouldNotifyOnce } from '@/lib/desktop-notify';
 import { useLiveMarket, formatPrice } from '@/lib/use-live-market';
 import type { TradeSignal, ViewKey } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -47,7 +47,7 @@ export function TradeOpportunityAlert({ onNavigate, onSelectSignal }: Props) {
       if (candidate) {
         setTopSignal(candidate);
         setVisible(true);
-        if (!notifiedRef.current.has(candidate.id)) {
+        if (!notifiedRef.current.has(candidate.id) && shouldNotifyOnce(`opportunity-${candidate.id}`)) {
           notifiedRef.current.add(candidate.id);
           sendDesktopAlert({
             title: 'Highly Probable Trade Opportunity Detected',

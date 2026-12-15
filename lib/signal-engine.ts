@@ -396,7 +396,8 @@ async function analyzeOneCoin(coin: Coin): Promise<TradeSignal | null> {
     const holdingTime = ind.adx.adx > 25 ? '8–48 hours' : '4–18 hours';
 
     return {
-      id: `sig-${coin.symbol.replace('/', '')}-${Date.now()}`,
+      // Stable ID — har scan par naya ID banne se notification baar baar aati thi.
+      id: `sig-${coin.symbol.replace('/', '')}-${direction}-${tfLabel}`,
       symbol: coin.symbol,
       direction,
       confidence,
