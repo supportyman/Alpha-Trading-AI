@@ -92,9 +92,19 @@
       }, DURATION);
     }
 
+    function announceReady() {
+      if (window.opener) {
+        window.opener.postMessage({ __tradeduReady: true }, location.origin);
+      }
+    }
+
+    // Open page ready hone par opener ko batayein — alerts tab yahan se aayenge.
+    window.addEventListener('DOMContentLoaded', announceReady);
+
     window.addEventListener('message', function (event) {
       if (event.origin !== location.origin) return;
       var d = event.data;
+      if (d && d.__tradeduPing) announceReady();
       if (d && d.__tradeduAlert) render(d);
     });
   </script>

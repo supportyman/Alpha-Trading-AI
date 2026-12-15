@@ -20,7 +20,32 @@ export interface DesktopAlert {
 }
 
 let alertWin: Window | null = null;
+let boardReady = false;
+const pending: DesktopAlert[] = [];
 let audioCtx: AudioContext | null = null;
+
+function flushPending() {
+  if (!boardReady || !alertWin || alertWin.closed) return;
+  while (pending.length) {
+    const a = pending.shift()!;
+    try {
+      alertWin.postMessage({ __tradeduAlert: true, ...a }, window.location.origin);
+      playBeep(a.severity);
+    } catch {
+      // next alert will retry
+    }
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
+    if (event.data && event.data.__tradeduReady) {
+      boardReady = true;
+      flushPending();
+    }
+  });
+}
 
 function unlockAudio() {
   try {
@@ -85,6 +110,12 @@ export function openSecondScreenAlerts(): boolean {
   if (typeof window === 'undefined') return false;
   if (alertWin && !alertWin.closed) {
     alertWin.focus();
+    boardReady = false;
+    try {
+      alertWin.postMessage({ __tradeduPing: true }, window.location.origin);
+    } catch {
+      // board will re-announce on load
+    }
     return true;
   }
   const left = Math.max(0, window.screen.width + 10);
@@ -92,6 +123,7 @@ export function openSecondScreenAlerts(): boolean {
   const win = window.open(BOARD_URL, BOARD_NAME, features);
   if (!win) return false;
   alertWin = win;
+  boardReady = false;
   localStorage.setItem(KEY_SECOND, '1');
   localStorage.setItem(KEY_ENABLED, '1');
   return true;
@@ -132,23 +164,19 @@ export function sendDesktopAlert(alert: DesktopAlert) {
   // 1) Second-display mode: ONLY the board window. Kabhi bhi OS notification
   //    nahi — warna pehle display par popup aa jata hai (user ka complaint).
   if (isSecondScreenEnabled()) {
-    let win = alertWin && !alertWin.closed ? alertWin : null;
-    if (!win) {
-      // Purani named window wapas pakadne ki koshish (agar refresh hua ho).
+    // Board abhi load ho raha ho to message queue me rakho — ready hone par
+    // automatically flush hoga. OS notification bilkul nahi (pehla display safe).
+    if (boardReady && alertWin && !alertWin.closed) {
+      flushPending();
       try {
-        win = window.open('', BOARD_NAME);
+        alertWin.postMessage({ __tradeduAlert: true, ...alert }, window.location.origin);
+        playBeep(alert.severity);
       } catch {
-        win = null;
+        // ignore
       }
-      if (win) alertWin = win;
-    }
-    if (win && !win.closed) {
-      try {
-        win.postMessage({ __tradeduAlert: true, ...alert }, window.location.origin);
-        playBeep(alert.severity); // sirf tab jab aap ne Sound ON kiya ho
-      } catch {
-        // board message fail — OS par bhi nahi bhejenge (pehla display disturb nahi)
-      }
+    } else {
+      pending.push(alert);
+      if (pending.length > 10) pending.shift();
     }
     return;
   }
