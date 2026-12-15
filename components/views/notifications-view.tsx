@@ -19,9 +19,6 @@ import {
   isDesktopEnabled,
   isSoundEnabled,
   setSoundEnabled,
-  isSecondScreenEnabled,
-  openSecondScreenAlerts,
-  closeSecondScreenAlerts,
   sendDesktopAlert,
 } from '@/lib/desktop-notify';
 
@@ -68,7 +65,6 @@ export function NotificationsView() {
   const [channels, setChannels] = useState({ web: true, email: false, telegram: false, push: false });
   const [desktopOn, setDesktopOn] = useState(() => isDesktopEnabled());
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
-  const [secondScreenOn, setSecondScreenOn] = useState(() => isSecondScreenEnabled());
   const [permError, setPermError] = useState(false);
 
   useEffect(() => {
@@ -258,21 +254,9 @@ export function NotificationsView() {
                   })();
                 }}
               />
-              <ChannelRow
-                label="Second Display Alerts"
-                desc={secondScreenOn ? 'Alerts doosre screen par — khidki khuli rehne dein' : 'Doosre monitor par alag alert window kholein'}
-                enabled={secondScreenOn}
-                onToggle={(v) => {
-                  if (v) {
-                    const ok = openSecondScreenAlerts();
-                    setSecondScreenOn(ok);
-                    setDesktopOn(ok || desktopOn);
-                  } else {
-                    closeSecondScreenAlerts();
-                    setSecondScreenOn(false);
-                  }
-                }}
-              />
+              <p className="text-[11px] text-muted-foreground">
+                Desktop notifications us monitor par aati hain jahan ye browser window khuli ho. Trading app ko doosre screen par kholein — signals wahin dikhenge.
+              </p>
               <ChannelRow
                 label="Alert Sound"
                 desc={soundOn ? 'On — har alert ke saath chhota beep' : 'Off — sirf visual popup (default)'}
@@ -289,14 +273,9 @@ export function NotificationsView() {
                 size="sm"
                 className="w-full gap-1.5"
                 onClick={() => {
-                  // Har click par reference fresh karo — page reload ke baad
-                  // purani window ka handle naye JS context me nahi hota.
-                  const ok = openSecondScreenAlerts();
-                  setSecondScreenOn(ok);
-                  setDesktopOn(ok || desktopOn);
                   sendDesktopAlert({
-                    title: 'Test Alert — Second Display',
-                    body: 'Agar ye doosre screen ki window me dikh gaya to setup sahi hai.',
+                    title: 'Test Alert — TradeEd',
+                    body: 'Agar ye us monitor par aa gaya jahan browser khuli hai to setup sahi hai.',
                     tag: 'test-alert',
                     severity: 'info',
                   });
