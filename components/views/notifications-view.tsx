@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell, Zap, Target, ShieldAlert, TrendingUp, TrendingDown, Newspaper,
   Settings, Check, CalendarClock, Loader2, WifiOff,
@@ -13,6 +13,14 @@ import { useLiveMarket, formatPct } from '@/lib/use-live-market';
 import { useLiveNews } from '@/lib/use-live-news';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
+import {
+  enableDesktopAlerts,
+  disableDesktopAlerts,
+  isDesktopEnabled,
+  isSoundEnabled,
+  setSoundEnabled,
+  sendDesktopAlert,
+} from '@/lib/desktop-notify';
 
 interface DerivedNotification {
   id: string;
@@ -55,6 +63,10 @@ export function NotificationsView() {
   const [closedTrades, setClosedTrades] = useState<{ id: string; symbol: string; outcome: string; pnl: number | null; closed_at: string | null }[]>([]);
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [channels, setChannels] = useState({ web: true, email: false, telegram: false, push: false });
+  const [desktopOn, setDesktopOn] = useState(() => isDesktopEnabled());
+  const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
+  const [permError, setPermError] = useState(false);
+  const sentRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
@@ -128,6 +140,22 @@ export function NotificationsView() {
 
     return list;
   }, [coins, news, events, closedTrades]);
+
+  // Desktop popups + sound for every NEW derived alert (mover, high-impact
+  // news/calendar, closed trade). Dedup by id so the same alert never repeats.
+  useEffect(() => {
+    if (!desktopOn) return;
+    const fresh = derived.filter((n) => !sentRef.current.has(n.id)).slice(0, 3);
+    for (const n of fresh) {
+      sentRef.current.add(n.id);
+      sendDesktopAlert({
+        title: n.title,
+        body: n.message,
+        tag: n.id,
+        severity: n.severity,
+      });
+    }
+  }, [derived, desktopOn]);
 
   const items = derived;
   const unread = items.filter((n) => !readIds.has(n.id)).length;
@@ -220,6 +248,35 @@ export function NotificationsView() {
             </CardHeader>
             <CardContent className="space-y-3">
               <ChannelRow label="In-App Alerts" desc="Live — shown on this page" enabled={channels.web} onToggle={(v) => setChannels({ ...channels, web: v })} />
+              <ChannelRow
+                label="Desktop Alerts"
+                desc={desktopOn ? 'Browser popups + sound — app open honi chahiye' : 'Enable karein (browser permission)'}
+                enabled={desktopOn}
+                onToggle={(v) => {
+                  void (async () => {
+                    if (v) {
+                      const ok = await enableDesktopAlerts();
+                      setDesktopOn(ok);
+                      setPermError(!ok);
+                    } else {
+                      disableDesktopAlerts();
+                      setDesktopOn(false);
+                      setPermError(false);
+                    }
+                  })();
+                }}
+              />
+              <ChannelRow
+                label="Alert Sound"
+                desc="Har notification ke saath chhota beep"
+                enabled={soundOn}
+                onToggle={(v) => { setSoundEnabled(v); setSoundOn(v); }}
+              />
+              {permError && (
+                <p className="text-[11px] text-destructive">
+                  Browser ne permission deny kar di — address bar ke lock icon se notifications allow karein.
+                </p>
+              )}
               <ChannelRow label="Email Alerts" desc="Coming soon" enabled={channels.email} onToggle={(v) => setChannels({ ...channels, email: v })} />
               <ChannelRow label="Telegram" desc="Coming soon" enabled={channels.telegram} onToggle={(v) => setChannels({ ...channels, telegram: v })} />
               <ChannelRow label="Mobile Push" desc="Coming soon" enabled={channels.push} onToggle={(v) => setChannels({ ...channels, push: v })} />

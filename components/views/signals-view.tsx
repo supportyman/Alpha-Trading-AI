@@ -25,7 +25,7 @@ import { generateSignals } from '@/lib/signal-engine';
 import type { TradeSignal } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { DisclaimerBanner } from './dashboard-view';
-import { toast } from '@/hooks/use-toast';
+import { sendDesktopAlert } from '@/lib/desktop-notify';
 
 const HIGH_CONFIDENCE = 75;
 
@@ -61,26 +61,17 @@ export function SignalsView({ selectedSignal }: { selectedSignal?: TradeSignal |
       setLastScan(new Date());
       if (live.length > 0) setSelected((prev) => live.find((s) => s.symbol === prev?.symbol) ?? live[0]);
 
-      // Fire toast notifications for new high-confidence signals
+      // Desktop alert (with sound) instead of in-app popups — no 3-toast spam.
       const newOpportunities = live.filter(
         (s) => s.confidence >= HIGH_CONFIDENCE && !notifiedRef.current.has(s.id),
       );
       for (const sig of newOpportunities) {
         notifiedRef.current.add(sig.id);
-        toast({
-          title: `${sig.symbol} ${sig.direction} signal - Confluence ${sig.confidence}/100`,
-          description: `Entry ${formatPrice(sig.entry)} · TP1 ${formatPrice(sig.tp1)} · SL ${formatPrice(sig.stopLoss)} · RR ${sig.riskReward}`,
-          action: (
-            <button
-              onClick={() => {
-                setSelected(sig);
-                document.getElementById('signals-top')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }}
-              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              <Zap className="h-3.5 w-3.5" /> View Trade Setup
-            </button>
-          ),
+        sendDesktopAlert({
+          title: `${sig.symbol} ${sig.direction} · Confluence ${sig.confidence}/100`,
+          body: `Entry ${formatPrice(sig.entry)} · TP1 ${formatPrice(sig.tp1)} · SL ${formatPrice(sig.stopLoss)} · RR ${sig.riskReward}`,
+          tag: `signal-${sig.id}`,
+          severity: sig.direction === 'LONG' ? 'success' : 'warning',
         });
       }
     } finally {

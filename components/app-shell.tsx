@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import type { ViewKey } from '@/lib/types';
+import { enableDesktopAlerts, isDesktopEnabled } from '@/lib/desktop-notify';
 
 interface NavItem {
   key: ViewKey;
@@ -200,7 +201,11 @@ export function AppShell({ activeView, onNavigate, children }: AppShellProps) {
               variant="ghost"
               size="icon"
               className="relative"
-              onClick={() => onNavigate('notifications')}
+              title={isDesktopEnabled() ? 'Notifications enabled — open center' : 'Click to enable desktop alerts'}
+              onClick={() => {
+                if (!isDesktopEnabled()) void enableDesktopAlerts();
+                onNavigate('notifications');
+              }}
             >
               <Bell className="h-5 w-5" />
               <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-warning ring-2 ring-card" />
