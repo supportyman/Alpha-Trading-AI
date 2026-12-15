@@ -194,19 +194,19 @@ export function NotificationsView() {
                     <div
                       key={n.id}
                       className={cn(
-                        'flex items-start gap-4 rounded-xl border p-4 transition-colors sm:p-5',
+                        'flex items-start gap-3 rounded-lg border p-3 transition-colors',
                         isRead ? 'border-border bg-secondary/20' : 'border-primary/30 bg-primary/5'
                       )}
                     >
-                      <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', SEVERITY_COLORS[n.severity])}>
-                        <Icon className="h-5 w-5" />
+                      <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg', SEVERITY_COLORS[n.severity])}>
+                        <Icon className="h-4 w-4" />
                       </div>
                       <div className="flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-base font-semibold leading-snug">{n.title}</p>
-                          <span className="shrink-0 text-xs text-muted-foreground">{n.time}</span>
+                          <p className="text-sm font-semibold">{n.title}</p>
+                          <span className="shrink-0 text-[11px] text-muted-foreground">{n.time}</span>
                         </div>
-                        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{n.message}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{n.message}</p>
                       </div>
                       {!isRead && (
                         <button
@@ -259,7 +259,7 @@ export function NotificationsView() {
               </p>
               <ChannelRow
                 label="Alert Sound"
-                desc={soundOn ? 'On — har alert ke saath chhota beep (default)' : 'Off — sirf visual popup'}
+                desc={soundOn ? 'On — har alert ke saath chhota beep' : 'Off — sirf visual popup (default)'}
                 enabled={soundOn}
                 onToggle={(v) => { setSoundEnabled(v); setSoundOn(v); }}
               />

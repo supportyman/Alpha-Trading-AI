@@ -34,8 +34,8 @@ export function isDesktopEnabled(): boolean {
 }
 
 export function isSoundEnabled(): boolean {
-  if (typeof window === 'undefined') return true;
-  return localStorage.getItem(KEY_SOUND) !== '0';
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem(KEY_SOUND) === '1';
 }
 
 export function setSoundEnabled(enabled: boolean) {
